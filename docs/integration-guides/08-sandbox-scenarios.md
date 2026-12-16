@@ -71,11 +71,26 @@ These scenarios return `409 Conflict` with `validated_price` and `alternative_pr
 
 | Scenario | Scenario value | Expected result |
 |---|---|---|
-| Duplicate booking | `SBXDUPLICATE` | Returns `409 Conflict`; a booking already exists for this request |
-| Idempotency conflict | `SBXCONFLICT` | Returns `409 Conflict`; the request has already been fulfilled |
-| Idempotency processing | `SBXPROCESSING` | Returns `425 Too Early`; the same request is still being processed |
+| Duplicate booking | `SBXDUPLICATE` | Returns `409 Conflict` with `code: "duplicate_booking"`; a booking matching this request already exists. See [the two kinds of booking conflict](#the-two-kinds-of-booking-conflict) below |
+| Idempotency conflict | `SBXCONFLICT` | Returns `409 Conflict` with `code: "idempotency_conflict"`; the key was already used with a different request body |
+| Idempotency processing | `SBXPROCESSING` | Returns `425 Too Early` with `Retry-After`; an earlier request with the same key is still being processed |
 | Booking failed | `SBXFAIL` | Returns `502 Bad Gateway` |
 | Downstream timeout | `SBXTIMEOUT` | Returns `504 Gateway Timeout` |
+
+To get the same `425 Too Early` response from the amendment and cancellation confirm endpoints, use `SBXTOOEARLY` instead. Those endpoints read the scenario from the booking reference, which is limited to 12 characters, so `SBXPROCESSING` (13 characters) is too long.
+
+#### The two kinds of booking conflict
+
+`SBXDUPLICATE` and `SBXCONFLICT` both return `409`, but they describe different problems and need different handling.
+
+| | Duplicate booking (`SBXDUPLICATE`) | Idempotency conflict (`SBXCONFLICT`) |
+|---|---|---|
+| `code` | `duplicate_booking` | `idempotency_conflict` |
+| What happened | A booking matching this request already exists on the platform | This `Idempotency-Key` was already used with a different request body |
+| Likely cause | The customer or your integration submitted the same booking twice under different keys | A key was reused for a changed request, or generated once and reused across actions |
+| What to do | Do not retry. The response does not include the existing booking's reference, so check your own records for the earlier booking. If you cannot find it, contact us with the `trace_id` and the `partner_reference` you sent | Fix the integration. Use one key per customer action, and a new key when the request changes |
+
+A duplicate is about the booking being a repeat; an idempotency conflict is about the key being misused. Do not retry a duplicate under a new key: the request is treated as a new booking and may create a second one.
 
 ## Get booking scenarios
 
@@ -113,8 +128,8 @@ Use these references with `POST /v2/bookings/parking/{ref}/amendments/confirm`. 
 |---|---|---|
 | Amendment confirmed | `SBXSUCCESS` | Returns `200 OK` with `booking_status: "active"` and the original and amended totals |
 | Amendment token expired | `SBXEXPIRED` | Returns `409 Conflict` with `code: "token_expired"` |
-| Idempotency conflict | `SBXCONFLICT` | Returns `409 Conflict`; the request has already been fulfilled |
-| Idempotency processing | `SBXTOOEARLY` | Returns `425 Too Early`; the same request is still being processed |
+| Idempotency conflict | `SBXCONFLICT` | Returns `409 Conflict` with `code: "idempotency_conflict"`; the key was already used for a different change or a different booking |
+| Idempotency processing | `SBXTOOEARLY` | Returns `425 Too Early` with `Retry-After`; an earlier request with the same key is still being processed |
 | Amendment failed | `SBXERROR` | Returns `502 Bad Gateway` |
 
 ## Cancellation quote scenarios
@@ -137,6 +152,6 @@ Use these references with `POST /v2/bookings/parking/{ref}/cancellations/confirm
 |---|---|---|
 | Cancellation confirmed | `SBXSUCCESS` | Returns `200 OK` with `booking_status: "cancelled"` and the refund amount |
 | Cancellation token expired | `SBXEXPIRED` | Returns `409 Conflict` with `code: "token_expired"` |
-| Idempotency conflict | `SBXCONFLICT` | Returns `409 Conflict`; the request has already been fulfilled |
-| Idempotency processing | `SBXTOOEARLY` | Returns `425 Too Early`; the same request is still being processed |
+| Idempotency conflict | `SBXCONFLICT` | Returns `409 Conflict` with `code: "idempotency_conflict"`; the key was already used for a different booking |
+| Idempotency processing | `SBXTOOEARLY` | Returns `425 Too Early` with `Retry-After`; an earlier request with the same key is still being processed |
 | Cancellation failed | `SBXERROR` | Returns `502 Bad Gateway` |

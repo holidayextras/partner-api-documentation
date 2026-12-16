@@ -23,7 +23,7 @@ GET https://api.holidayextras.com/partner-api/v2/content/parking
 | Header | Required | Description |
 |---|---|---|
 | `Authorization` | Yes | `Bearer {token}` - see [Authentication](../integration-guides/02-authentication.md) |
-| `accept-language` | Yes | Language for content fields. One of: `en-GB`, `de-DE`, `nl-NL`, `fr-FR`, `es-ES`, `it-IT`, `pt-PT`, `pl-PL`, `cy-GB` |
+| `accept-language` | Yes | Language for content fields. One of: `en-GB`, `de-DE`, `nl-NL`, `fr-FR`, `es-ES`, `it-IT`, `pt-PT`, `pl-PL` |
 
 ### Query parameters
 

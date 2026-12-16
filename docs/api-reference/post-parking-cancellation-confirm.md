@@ -70,16 +70,19 @@ Money objects contain `amount_major`, `amount_minor`, and `currency`. Use `amoun
 
 Errors follow [RFC 9457 Problem Details](../errors.md).
 
+Token validation also applies to retries with an existing `Idempotency-Key`. If the token expires after an attempted write, follow [Token expiry on retries](../errors.md#token-expiry-on-retries) before starting another action.
+
 | Status | When |
 |---|---|
 | `400 Bad Request` | Missing or invalid request body |
 | `401 Unauthorized` | Missing or expired bearer token |
 | `404 Not Found` | Booking reference does not exist |
-| `409 Conflict` | Cancellation token is no longer valid - a fresh quote gives you a new one |
+| `409 Conflict` | Cancellation token has expired. Returned with `code: "token_expired"`. Get a new quote, unless an earlier confirm request for this cancellation timed out or got no response: check the booking first, as it may already have been cancelled. See [Token expiry on retries](../errors.md#token-expiry-on-retries) |
 | `409 Conflict` | Token does not match the booking reference |
 | `409 Conflict` | Token type does not match this operation |
-| `409 Conflict` | A confirm with this idempotency key already exists with a different request body |
-| `500 Internal Server Error` | Unexpected server error |
+| `409 Conflict` | This `Idempotency-Key` was already used for a different booking. Returned with `code: "idempotency_conflict"` |
+| `425 Too Early` | An earlier request with the same `Idempotency-Key` is still being processed, or its result is not yet confirmed. Wait for `Retry-After`, then retry with the same key |
+| `5xx` | A server or booking system error. The action may already have happened: retry with the same `Idempotency-Key` and body. See [Retrying after a server error](../errors.md#retrying-after-a-server-error) |
 
 ---
 
@@ -112,8 +115,8 @@ Same request with the booking reference shown.
 | Scenario | Booking reference | Response |
 |---|---|---|
 | Cancellation token expired | `SBXEXPIRED` | `409 Conflict` with `code: "token_expired"` - ask the customer to quote again |
-| Idempotency conflict | `SBXCONFLICT` | `409 Conflict` - the request has already been fulfilled |
-| Idempotency processing | `SBXTOOEARLY` | `425 Too Early` - retry shortly |
+| Idempotency conflict | `SBXCONFLICT` | `409 Conflict` with `code: "idempotency_conflict"` - the key was already used for a different booking |
+| Idempotency processing | `SBXTOOEARLY` | `425 Too Early` with `Retry-After` - an earlier request with the same key is still processing |
 | Cancellation failed | `SBXERROR` | `502 Bad Gateway` |
 
 ---

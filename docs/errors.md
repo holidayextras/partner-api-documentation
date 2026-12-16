@@ -59,8 +59,9 @@ The OpenAPI schema remains the source of truth for the exact response object. Th
 | `404 Not Found` | The requested resource does not exist | Show a useful not-found state. Check the booking reference, product code, or environment |
 | `409 Conflict` | The request conflicts with the current booking, token, price, or idempotency state | Follow the endpoint-specific guidance and check what changed before retrying |
 | `422 Unprocessable Entity` | The request is well formed, but cannot be completed in the current business state | Ask the customer to choose another option, refresh the quote, or restart the relevant flow |
+| `425 Too Early` | An earlier request with the same `Idempotency-Key` is still being processed, or its result is not yet confirmed. Only the three endpoints that accept an `Idempotency-Key` return it: create booking, confirm amendment, confirm cancellation | Wait for the period given in `Retry-After`, then retry with the same key. See [Retrying while a request is still in flight](#retrying-while-a-request-is-still-in-flight) |
 | `429 Too Many Requests` | The request rate limit for your credentials was exceeded | Wait for the period given in `Retry-After`, then retry with exponential backoff. See [Rate limits](./integration-guides/09-rate-limits.md) |
-| `5xx` | A temporary or unexpected server problem | Retry when the operation is safe to retry. For write operations, use idempotency keys so the API can recognise the original action |
+| `5xx` | A temporary or unexpected server problem | Retry when the operation is safe to retry. For write operations, retry with the same `Idempotency-Key`, which can replay the error. See [Retrying after a server error](#retrying-after-a-server-error) |
 
 For customer-facing journeys, keep error messages calm and practical. Tell the customer what they can do next; keep technical details such as `trace_id`, raw problem type, and request payloads in your logs.
 
@@ -118,20 +119,46 @@ Cache the token until shortly before it expires. This keeps requests fast and av
 
 Write endpoints such as booking, amendment confirmation, and cancellation confirmation use `Idempotency-Key` to protect customers from duplicate actions when a request is retried.
 
-If you send the same request again with the same idempotency key, the API returns the original result.
+To retry a booking, amendment, or cancellation, send the same `Idempotency-Key` and request body. Your authentication and product or confirmation token must still be valid. The API can return the original success or error response. It can also return `425 Too Early`, even if your first attempt returned an error. This means the API cannot yet confirm the result of your original request. Wait for the number of seconds in `Retry-After`, then retry with the same key and body.
 
-If you reuse the same idempotency key with a different request body, the API returns a conflict. Treat this as something to fix in your integration, not as a successful customer action.
+A timeout or connection failure does not mean the action failed: the booking, amendment, or cancellation may already have happened. Follow the same retry steps above. Do not use a new key to repeat the action while you are unsure of the result.
+
+If you reuse the same idempotency key with a different request body, or on confirm amendment or confirm cancellation for a different booking, the API returns `409 Conflict` with `code: "idempotency_conflict"`. Treat this as something to fix in your integration, not as a successful customer action.
+
+If you retry a create booking request with the same idempotency key and a new product token, the API can return `409 idempotency_conflict`. If you get a fresh quote for the same amendment or cancellation, confirming it with the original key can return the original result. If you’re unsure whether the original action went through, check its outcome before retrying with a new key.
+
+Not every `409` on booking is about the key. A booking that duplicates one already on the platform is a different condition with different handling: there, the key was fine and the booking is the repeat, so check your records for the earlier booking rather than retrying under a new key. Check the `code` before deciding what to do: `duplicate_booking` is a duplicate booking, `idempotency_conflict` is a reused key, and `price_changed` is a price change caught before booking, which may come with a replacement token (see [Price changed response](./api-reference/post-parking-booking.md#price-changed-response)).
 
 Recommended behaviour:
 
 | Situation | What to do |
 |---|---|
-| Same key, same body | Treat the response as the result of the original request |
-| Same key, different body | Check the request before continuing. Generate a new key only if the customer is genuinely starting a new action |
-| Network timeout after a write request | Retry with the same idempotency key so the API can recognise the original action |
+| Same key, same body, valid token | You may receive the original success or error response, or `425` if the API cannot yet confirm the result. For `425`, wait for `Retry-After`, then retry with the same key and body |
+| Same key, different body, or a different booking on confirm | `409` with `code: "idempotency_conflict"`. Check the request before continuing. Generate a new key only if the customer is genuinely starting a new action |
+| Network timeout after a write request | Retry with the same key and body while the token remains valid. If it expires, follow [Token expiry on retries](#token-expiry-on-retries) |
 | Customer changes the request before confirming | Use a new idempotency key for the new confirmed action |
 
-Use one idempotency key per customer action. A fresh key for each booking, amendment, or cancellation keeps unrelated actions separate.
+Use one idempotency key per customer action. Generate a new UUID v4 for each new booking, amendment or cancellation.
+
+Idempotency keys do not expire. A key you have used stays associated with that action however long you leave it, so do not reuse one for a new customer action.
+
+### Token expiry on retries
+
+If a retry fails because the token has expired, the original request may still have succeeded. Check whether it went through before submitting the same action with a new idempotency key.
+
+### Retrying after a server error
+
+If you receive a `5xx` error and your token is still valid, retry with the same `Idempotency-Key` and request body. The API may return the earlier result or try the action again.
+
+If the retry also returns a `5xx`, stop automatic retries and check whether the original action went through. If you can’t confirm the outcome, contact us with the original `Idempotency-Key` and any `trace_id` you received. Only submit the same action with a new key once you’ve confirmed the original action didn’t go through.
+
+If you receive `425 Too Early`, wait for the time specified in `Retry-After`, then retry with the same key and body. See [Retrying while a request is still in flight](#retrying-while-a-request-is-still-in-flight).
+
+### Retrying while a request is still in flight
+
+If you retry while the original request is still being processed, the API returns `425 Too Early` with a `Retry-After` header giving the number of seconds to wait. Honour that value rather than retrying immediately, and keep the same `Idempotency-Key` on each attempt.
+
+Most `425` responses clear within a few seconds. After a `5xx` on create booking, they can last up to about a minute. If one persists past about two minutes of honouring `Retry-After`, stop retrying that key and contact us with the `trace_id`: the original attempt may have been interrupted in a state that needs checking before it is safe to repeat. Do not start the same customer action again under a new key while a `425` is outstanding, because the original action may already have been applied.
 
 ---
 
@@ -148,7 +175,7 @@ Recommended behaviour:
 | Error situation | What it means | What to do |
 |---|---|---|
 | Price changed since search | The product may still be available, but the quoted price is no longer current | Use the fresh token returned by the API where available, then show the updated price or absorb the difference |
-| Product token expired | The token is no longer valid for booking | Run the search again to get a fresh token |
+| Product token expired | The token is no longer valid for booking | Run the search again to get a fresh token. If an earlier booking attempt's outcome is uncertain, follow [Token expiry on retries](#token-expiry-on-retries) first |
 | Product no longer available | The supplier can no longer fulfil that product for the requested dates | Ask the customer to choose another product |
 
 ---
@@ -161,8 +188,8 @@ Recommended behaviour:
 
 | Error situation | What it means | What to do |
 |---|---|---|
-| Amendment token expired | The customer waited too long after getting the quote | Ask the customer to get a new quote |
-| Cancellation token expired | The customer waited too long after getting the quote | Ask the customer to get a new cancellation quote |
+| Amendment token expired | The customer waited too long after getting the quote | Ask the customer to get a new quote. If an earlier confirm request's outcome is uncertain, follow [Token expiry on retries](#token-expiry-on-retries) first |
+| Cancellation token expired | The customer waited too long after getting the quote | Ask the customer to get a new cancellation quote. If an earlier confirm request's outcome is uncertain, follow [Token expiry on retries](#token-expiry-on-retries) first |
 | Wrong token type | An amendment token was used for cancellation, or a cancellation token was used for amendment | Correct the request before trying again |
 | Amendment no longer permitted | The booking cannot be changed in that way now | Hide or block the unavailable change and explain the available options |
 | Cancellation no longer available | The booking can no longer be cancelled, or no refund path applies | Show the latest cancellation outcome from the API |
@@ -203,9 +230,9 @@ Retries are useful for temporary failures. The right retry pattern also protects
 Safe default:
 
 - Retry `GET` requests when the failure looks temporary, such as a network error, `408`, `429`, or `5xx`.
-- Honour `Retry-After` on `429` responses before retrying. A `429` never reached the booking platform, so the request is always safe to retry. See [Rate limits](./integration-guides/09-rate-limits.md).
+- Honour `Retry-After` on `429` and `425` responses before retrying. A `429` never reached the booking platform, so the request is always safe to retry. See [Rate limits](./integration-guides/09-rate-limits.md). Retry a `425` with the same `Idempotency-Key`; see [Retrying while a request is still in flight](#retrying-while-a-request-is-still-in-flight).
 - Retry write requests with the same `Idempotency-Key` so the API can return the original result instead of creating an unintentional duplicate.
-- Change the request before retrying validation errors, permission errors, not-found errors, expired tokens, or booking-rule conflicts.
+- Change the request before retrying validation errors, permission errors, not-found errors, expired tokens, or booking-rule conflicts. For an expired token on a write whose earlier outcome is uncertain, confirm the outcome first: see [Token expiry on retries](#token-expiry-on-retries).
 - Use exponential backoff for repeated retries. This gives temporary issues time to clear and reduces load on both systems.
 - Keep customer-facing screens clear while retrying, so the customer understands whether their action is still being processed.
 

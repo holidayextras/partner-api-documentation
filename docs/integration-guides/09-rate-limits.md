@@ -61,7 +61,7 @@ Because the limit is smoothed rather than counted as a bucket, `RateLimit-Remain
 Retry-After: 1
 ```
 
-`Retry-After` is the number of seconds to wait before sending the next request. It appears on `429` responses only, so a successful response never carries it.
+`Retry-After` is the number of seconds to wait before sending the next request. The API sends it only on `429` and on `425 Too Early` (see [Retrying while a request is still in flight](../errors.md#retrying-while-a-request-is-still-in-flight)), so a successful response never carries it.
 
 ---
 

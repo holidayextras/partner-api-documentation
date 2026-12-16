@@ -15,7 +15,7 @@ GET https://api.holidayextras.com/partner-api/v2/bookings/parking/{ref}
 | Header | Required | Description |
 |---|---|---|
 | `Authorization` | Yes | `Bearer {token}` - see [Authentication](../integration-guides/02-authentication.md) |
-| `accept-language` | Yes | Language for content fields in the response. One of: `en-GB`, `de-DE`, `nl-NL`, `fr-FR`, `es-ES`, `it-IT`, `pt-PT`, `pl-PL`, `cy-GB` |
+| `accept-language` | Yes | Language for content fields in the response. One of: `en-GB`, `de-DE`, `nl-NL`, `fr-FR`, `es-ES`, `it-IT`, `pt-PT`, `pl-PL` |
 
 ### Path parameters
 
@@ -205,7 +205,27 @@ Deadlines can change if the booking is amended to a different `parking_entry_dat
 |---|---|---|
 | `amendments.permitted` | boolean | Whether price-affecting amendments are currently permitted on this booking. Customer and vehicle details can still be amended even when this is `false`. See the [amendment quote endpoint](./patch-parking-amendment-quote.md) for which fields are price-affecting. |
 | `amendments.until` | UTC datetime or null | Deadline for price-affecting amendments. We recommend updating customer and vehicle details by the same cutoff to give suppliers time to prepare on the day. |
-| `refunds` | array | Refund tiers - each entry has `amount` (a Money object) and `until` (UTC datetime). Empty if non-refundable |
+| `refunds` | array | Refund tiers, earliest `until` first. Each has an `amount` (Money object) and an `until` (UTC datetime): cancel before `until` and get `amount` back. Use the first tier whose deadline hasn't passed. If every deadline has passed or the list is empty, no refund is available. See [Cancelling on the day of booking](#cancelling-on-the-day-of-booking). |
+
+##### Cancelling on the day of booking
+
+Some products that can’t normally be refunded offer a full refund if the booking is cancelled on the day it’s made and the service starts on a later day.
+
+Check the policies in the API response to see whether a same-day refund is available. If it is, the refund tier shows the exact cancellation cut-off.
+
+For example, a booking made on 20 May for parking starting on 25 May can show this refund tier:
+
+```json
+{
+  "policies": {
+    "refunds": [
+      { "amount": { "amount_major": 89.99, "amount_minor": 8999, "currency": "GBP" }, "until": "2026-05-20T21:59:59.999Z" }
+    ]
+  }
+}
+```
+
+Get a [cancellation quote](./get-parking-cancellation-quote.md) to confirm the refund amount before cancelling.
 
 #### `access_methods`
 

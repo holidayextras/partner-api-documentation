@@ -52,6 +52,7 @@ Not all fields behave the same way for every product. There are two groups:
 | `product_requirements.vehicle_make` | string | Updated vehicle make |
 | `product_requirements.vehicle_model` | string | Updated vehicle model |
 | `product_requirements.vehicle_colour` | string | Updated vehicle colour |
+| `product_requirements.number_of_passengers` | integer | Updated number of passengers |
 
 For the smoothest experience on the day, submit all amendments by the end of the day before travel. This gives suppliers time to make sure everything is in place before the customer arrives.
 

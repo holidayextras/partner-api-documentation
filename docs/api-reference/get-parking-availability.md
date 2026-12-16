@@ -197,7 +197,23 @@ Search tells you whether each requirement is needed at booking or before travel.
 |---|---|---|
 | `amendments.permitted` | boolean | Whether price-affecting amendments are permitted on the resulting booking. Customer and vehicle details can still be amended even when this is `false`. See the [amendment quote endpoint](./patch-parking-amendment-quote.md) for which fields are price-affecting. |
 | `amendments.until` | UTC datetime or null | Deadline for price-affecting amendments. We recommend updating customer and vehicle details by the same cutoff to give suppliers time to prepare on the day. |
-| `refunds` | array | Refund tiers - each entry has `amount` (a Money object) and `until` (UTC datetime). Empty if non-refundable |
+| `refunds` | array | Refund tiers, earliest `until` first. Each has an `amount` (Money object) and an `until` (UTC datetime): cancel before `until` and get `amount` back. Use the first tier whose deadline hasn't passed. If every deadline has passed or the list is empty, no refund is available. See [Cancelling on the day of booking](#cancelling-on-the-day-of-booking). |
+
+##### Cancelling on the day of booking
+
+Some products that can’t normally be refunded offer a full refund if the booking is cancelled on the day it’s made and the service starts on a later day.
+
+Check the policies in the API response to see whether a same-day refund is available. If it is, the refund tier shows the exact cancellation cut-off.
+
+For example, a search on 20 May for parking starting on 25 May can return this refund tier:
+
+```json
+{
+  "refunds": [
+    { "amount": { "amount_major": 89.99, "amount_minor": 8999, "currency": "GBP" }, "until": "2026-05-20T21:59:59.999Z" }
+  ]
+}
+```
 
 ---
 

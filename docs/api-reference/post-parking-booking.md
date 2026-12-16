@@ -74,6 +74,11 @@ Only include fields listed in the product's `product_requirements` array. If you
 | `vehicle_model` | string | Vehicle model, e.g. `Corolla` |
 | `vehicle_colour` | string | Vehicle colour, e.g. `Silver` |
 | `destination` | string | The customer's destination |
+| `number_of_passengers` | integer | Number of people travelling, including children. Minimum `1` |
+
+Some car parks ask for `number_of_passengers` when you book, usually to help them plan transfers. If you leave it out, a default passenger count applies.
+
+The passenger count doesn’t change the booking price. A few car parks charge a transfer fee for extra passengers. If that fee applies, the customer still pays it on site, even if you send the passenger count when you book.
 
 ---
 
@@ -123,15 +128,19 @@ Money objects contain `amount_major`, `amount_minor`, and `currency`. Use `amoun
 
 Errors follow [RFC 9457 Problem Details](../errors.md).
 
+Token validation also applies to retries with an existing `Idempotency-Key`. If the token expires after an attempted write, follow [Token expiry on retries](../errors.md#token-expiry-on-retries) before starting another action.
+
 | Status | When |
 |---|---|
 | `400 Bad Request` | Missing or invalid request body fields |
 | `401 Unauthorized` | Missing or expired bearer token |
-| `409 Conflict` | The quoted price can no longer be accepted. See the price changed response below |
-| `409 Conflict` | A booking with this idempotency key already exists with a different request body |
-| `422 Unprocessable Entity` | Product token has expired - re-run the search |
+| `409 Conflict` | The quoted price can no longer be accepted. Returned with `code: "price_changed"`. See the price changed response below |
+| `409 Conflict` | A booking matching this request already exists. Returned with `code: "duplicate_booking"`. Do not retry under a new key. See [the two kinds of booking conflict](../integration-guides/08-sandbox-scenarios.md#the-two-kinds-of-booking-conflict) |
+| `409 Conflict` | This `Idempotency-Key` was already used with a different request body. Returned with `code: "idempotency_conflict"` |
+| `422 Unprocessable Entity` | Product token has expired. Search again, unless an earlier booking request for this customer timed out or got no response: the booking may already have been made. See [Token expiry on retries](../errors.md#token-expiry-on-retries) |
 | `422 Unprocessable Entity` | Product is no longer available |
-| `500 Internal Server Error` | Unexpected server error |
+| `425 Too Early` | An earlier request with the same `Idempotency-Key` is still being processed, or its result is not yet confirmed. Wait for `Retry-After`, then retry with the same key |
+| `5xx` | A server or booking system error. The action may already have happened: retry with the same `Idempotency-Key` and body. See [Retrying after a server error](../errors.md#retrying-after-a-server-error) |
 
 ### Price changed response
 
@@ -150,12 +159,9 @@ Continue with the alternative product only when both `validated_price` and `alte
   "title": "Conflict",
   "status": 409,
   "code": "price_changed",
+  "detail": "The quote is older than the price lock window.",
   "trace_id": "trace_123",
-  "errors": [
-    {
-      "message": "The quote is older than the Price Lock window."
-    }
-  ],
+  "errors": [],
   "validated_price": {
     "amount_major": 94.99,
     "amount_minor": 9499,
@@ -239,9 +245,9 @@ Same request with the `product_token` shown.
 
 | Scenario | `product_token` | Response |
 |---|---|---|
-| Duplicate booking | `SBXDUPLICATE` | `409 Conflict` |
-| Idempotency conflict | `SBXCONFLICT` | `409 Conflict` - the request has already been fulfilled |
-| Idempotency processing | `SBXPROCESSING` | `425 Too Early` - retry shortly |
+| Duplicate booking | `SBXDUPLICATE` | `409 Conflict` with `code: "duplicate_booking"` - a booking matching this request already exists. Do not retry under a new key; check your records for the earlier booking |
+| Idempotency conflict | `SBXCONFLICT` | `409 Conflict` with `code: "idempotency_conflict"` - the key was already used with a different body |
+| Idempotency processing | `SBXPROCESSING` | `425 Too Early` with `Retry-After` - an earlier request with the same key is still processing |
 | Booking failed | `SBXFAIL` | `502 Bad Gateway` |
 | Downstream timeout | `SBXTIMEOUT` | `504 Gateway Timeout` - retry with the same `Idempotency-Key` |
 

@@ -57,9 +57,11 @@ curl "https://api-sandbox.holidayextras.com/partner-api/v2/bookings/parking/SBXF
 | `cancellation_token` | string | Pass this to the confirm endpoint to complete the cancellation |
 | `cancellation_token_valid_until` | UTC datetime | The token is valid until this time. If the customer takes longer to confirm, running the quote again gets a fresh one |
 | `is_refundable` | boolean | Whether a refund is available for this cancellation |
-| `pricing.refund` | Money object | Amount to be refunded. Zero if the product is non-refundable |
+| `pricing.refund` | Money object | Amount to be refunded. Zero when no refund is available |
 
 Money objects contain `amount_major`, `amount_minor`, and `currency`. Use `amount_major` for display and `amount_minor` for integer minor-unit handling.
+
+Some products offer a full refund if the booking is cancelled on the day it’s made and parking starts on a later day. Check `policies.refunds` on [the booking](./get-parking-booking.md) for the exact cut-off. After the cut-off, any refund depends on the product’s regular terms and whether the booking is still cancellable. Use the amount in the cancellation quote when showing the refund.
 
 ---
 
@@ -71,8 +73,9 @@ Errors follow [RFC 9457 Problem Details](../errors.md).
 |---|---|
 | `401 Unauthorized` | Missing or expired bearer token |
 | `404 Not Found` | Booking reference does not exist |
-| `409 Conflict` | Booking has already been cancelled |
+| `409 Conflict` | The booking has already been cancelled or is no longer cancellable. |
 | `500 Internal Server Error` | Unexpected server error |
+| `502 Bad Gateway` | Information needed to calculate the cancellation quote was unavailable or invalid. |
 
 ---
 
