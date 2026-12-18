@@ -273,13 +273,14 @@ Reflects the current values of all fields that can be submitted to the amendment
 
 ## Error responses
 
-Errors follow [RFC 9457 Problem Details](../errors.md).
+Errors follow [RFC 9457 Problem Details](../errors.md). Any endpoint can return the [common errors](../errors.md#which-errors-apply-to-which-endpoint) - `400`, `401`, `406`, `500`, `502`, `503`, and `504`. The API gateway can return `403` if your credentials lack access to the operation and `429` if you exceed your rate limit. In sandbox, a request that matches no scenario returns `422`. A wrong HTTP method on this path returns `400`.
+
+This endpoint also returns:
 
 | Status | When |
 |---|---|
-| `401 Unauthorized` | Missing or expired bearer token |
-| `404 Not Found` | Booking reference does not exist |
-| `500 Internal Server Error` | Unexpected server error |
+| `404 Not Found` | The booking reference is unknown or the booking is unavailable to your account. Both cases return `code: "resource_not_found"` |
+| `422 Unprocessable Entity` | The reference belongs to a booking that is not airport parking |
 
 ---
 

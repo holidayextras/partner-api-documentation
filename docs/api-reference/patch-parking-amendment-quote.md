@@ -109,17 +109,20 @@ Money objects contain `amount_major`, `amount_minor`, and `currency`. Use `amoun
 
 ## Error responses
 
-Errors follow [RFC 9457 Problem Details](../errors.md).
+Errors follow [RFC 9457 Problem Details](../errors.md). Any endpoint can return the [common errors](../errors.md#which-errors-apply-to-which-endpoint) - `400`, `401`, `406`, `500`, `502`, `503`, and `504`. The API gateway can return `403` if your credentials lack access to the operation and `429` if you exceed your rate limit. In sandbox, a request that matches no scenario returns `422`. A wrong HTTP method on this path returns `400`.
+
+A `400` here means a request body field is missing or invalid.
+
+This endpoint also returns:
 
 | Status | When |
 |---|---|
-| `400 Bad Request` | Missing or invalid request body fields |
-| `401 Unauthorized` | Missing or expired bearer token |
-| `404 Not Found` | Booking reference does not exist |
+| `404 Not Found` | The booking reference is unknown or the booking is unavailable to your account. Both cases return `code: "resource_not_found"` |
 | `409 Conflict` | The amendment window has closed. Check `policies.amendments.until` on the booking for the deadline |
+| `415 Unsupported Media Type` | `Content-Type` is missing or is not `application/json` |
 | `422 Unprocessable Entity` | One or more submitted fields are price-affecting and not permitted when `policies.amendments.permitted` is `false`. See field groupings above |
 | `422 Unprocessable Entity` | No amendable fields were submitted |
-| `500 Internal Server Error` | Unexpected server error |
+| `502 Bad Gateway` | Information needed to calculate the amendment quote was unavailable or invalid |
 
 ---
 

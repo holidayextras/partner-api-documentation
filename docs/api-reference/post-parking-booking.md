@@ -126,32 +126,37 @@ Money objects contain `amount_major`, `amount_minor`, and `currency`. Use `amoun
 
 ## Error responses
 
-Errors follow [RFC 9457 Problem Details](../errors.md).
+Errors follow [RFC 9457 Problem Details](../errors.md). Any endpoint can return the [common errors](../errors.md#which-errors-apply-to-which-endpoint) - `400`, `401`, `406`, `500`, `502`, `503`, and `504`. The API gateway can return `403` if your credentials lack access to the operation and `429` if you exceed your rate limit. In sandbox, a request that matches no scenario returns `422`. A wrong HTTP method on this path returns `400`.
+
+A `400` here means a request body field is missing or invalid.
 
 Token validation also applies to retries with an existing `Idempotency-Key`. If the token expires after an attempted write, follow [Token expiry on retries](../errors.md#token-expiry-on-retries) before starting another action.
 
+This endpoint also returns:
+
 | Status | When |
 |---|---|
-| `400 Bad Request` | Missing or invalid request body fields |
-| `401 Unauthorized` | Missing or expired bearer token |
-| `409 Conflict` | The quoted price can no longer be accepted. Returned with `code: "price_changed"`. See the price changed response below |
+| `409 Conflict` | The quoted price can no longer be accepted, or the product is no longer available. Returned with `code: "price_changed"`. See the price changed response below |
 | `409 Conflict` | A booking matching this request already exists. Returned with `code: "duplicate_booking"`. Do not retry under a new key. See [the two kinds of booking conflict](../integration-guides/08-sandbox-scenarios.md#the-two-kinds-of-booking-conflict) |
 | `409 Conflict` | This `Idempotency-Key` was already used with a different request body. Returned with `code: "idempotency_conflict"` |
+| `415 Unsupported Media Type` | `Content-Type` is missing or is not `application/json` |
 | `422 Unprocessable Entity` | Product token has expired. Search again, unless an earlier booking request for this customer timed out or got no response: the booking may already have been made. See [Token expiry on retries](../errors.md#token-expiry-on-retries) |
-| `422 Unprocessable Entity` | Product is no longer available |
 | `425 Too Early` | An earlier request with the same `Idempotency-Key` is still being processed, or its result is not yet confirmed. Wait for `Retry-After`, then retry with the same key |
 | `5xx` | A server or booking system error. The action may already have happened: retry with the same `Idempotency-Key` and body. See [Retrying after a server error](../errors.md#retrying-after-a-server-error) |
 
 ### Price changed response
 
-When the quoted price can no longer be accepted, the API returns `409 Conflict` using the standard problem-details shape before a booking is created. See [Price Lock](../integration-guides/07-price-lock.md) for the partner checkout options when a replacement is available. The response may also include:
+When the quoted price can no longer be accepted, or the product is no longer available, the API returns `409 Conflict` with `code: "price_changed"` using the standard problem-details shape before a booking is created. See [Price Lock](../integration-guides/07-price-lock.md) for the partner checkout options when a replacement is available. The response also includes:
 
 | Field | Type | Description |
 |---|---|---|
-| `validated_price` | Money object or null | The latest price returned for the selected product, when a replacement token can also be issued |
-| `alternative_product_token` | string or null | A fresh token for the same product at the latest price, when the product is still available |
+| `validated_price` | Money object or null | The latest price for the selected product. `null` when the product is no longer available |
+| `alternative_product_token` | string or null | A fresh token for the same product at the latest price. `null` when one cannot be issued |
 
-Continue with the alternative product only when both `validated_price` and `alternative_product_token` are present. You can show the customer the updated price or absorb the difference yourself. If you show the updated price, ask the customer to accept it before continuing. Submit a new booking request with the alternative token and a new `Idempotency-Key`. If either field is missing, run a fresh search before showing a new price to the customer.
+Use these two fields to decide what to do next:
+
+- **Both are not `null`:** the product is still available at `validated_price`. You can show the customer the updated price or absorb the difference yourself. If you show the updated price, ask the customer to accept it before continuing. Submit a new booking request with the `alternative_product_token` and a new `Idempotency-Key`.
+- **Either is `null`:** you cannot continue with this product. Run a fresh search before showing a new price to the customer. If both are `null`, the product is no longer available and `detail` says so: ask the customer to choose another product.
 
 ```json
 {
@@ -206,7 +211,7 @@ curl -X POST "https://api-sandbox.holidayextras.com/partner-api/v2/bookings/park
 
 ### Price Lock and price validation
 
-Each of these returns `409 Conflict` with `validated_price` and `alternative_product_token`. Continue only when both are returned: show the customer the updated price or absorb the difference, then submit a new booking request with a new `Idempotency-Key`. See [Price Lock](../integration-guides/07-price-lock.md). In sandbox the alternative token is illustrative and does not select a scenario.
+Each of these returns `409 Conflict` with `validated_price` and `alternative_product_token`. Continue only when both are not `null`: show the customer the updated price or absorb the difference, then submit a new booking request with a new `Idempotency-Key`. See [Price Lock](../integration-guides/07-price-lock.md). In sandbox the alternative token is illustrative and does not select a scenario.
 
 #### Price increased above threshold - `SBXLOCKINCREASE`
 

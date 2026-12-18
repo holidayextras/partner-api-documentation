@@ -43,7 +43,7 @@ Partner API 2026 currently supports airport parking. Support for port parking, s
 
 ### Request Partner API 2026 access
 
-Partner API 2026 authenticates with OAuth 2.0 `client_credentials`, not the request-level agent details and user tokens V1 used. Holiday Extras will provide a `client_id` and securely share a `client_secret` for each environment as you move through onboarding. You exchange those for a short-lived bearer access token at `POST https://auth.holidayextras.com/oauth2/token` and send it in the `Authorization` header on every request.
+Partner API 2026 authenticates with OAuth 2.0 `client_credentials`, not the request-level agent details and user tokens V1 used. Holiday Extras will provide a `client_id` and securely share a `client_secret` to test with, then issue production credentials when you go live. You exchange those for a short-lived bearer access token at `POST /oauth2/token` and send it in the `Authorization` header on every request. The token URL differs by environment: sandbox and staging use `https://auth-staging.holidayextras.com`, production uses `https://auth.holidayextras.com`.
 
 Keep `client_secret` and access tokens securely on your server and out of browsers, mobile apps, URLs, and logs.
 
@@ -61,7 +61,7 @@ Each Partner API 2026 endpoint below links to its full reference page, covering 
 
 | Journey step | V1 | Partner API 2026 (V2) | What to change |
 |---|---|---|---|
-| Get credentials or token | V1 user-token flow; send agent details, `key`, and `token` with requests | [`POST https://auth.holidayextras.com/oauth2/token`](../api-reference/post-auth-token.md) | Use OAuth `client_credentials`, cache the access token, and refresh it before expiry |
+| Get credentials or token | V1 user-token flow; send agent details, `key`, and `token` with requests | [`POST /oauth2/token`](../api-reference/post-auth-token.md) | Use OAuth `client_credentials`, cache the access token, and refresh it before expiry |
 | List parking locations | `GET /v1/location?type=1` for UK or `type=carpark&system=de` for Europe | [`GET /v2/locations?product_types=parking`](../api-reference/get-locations.md) | Read `supported_codes`, countries, product types, and currencies from the response |
 | Search an airport | `GET /v1/carpark/{AirportCode}` | [`GET /v2/products/parking/detailed`](../api-reference/get-parking-availability-detailed.md) or [`GET /v2/products/parking`](../api-reference/get-parking-availability.md) | Pass `location_type=iata`, `location_code`, currency, and either parking or flight datetimes |
 | Search one car park | `GET /v1/carpark/{CarParkCode}` | [Search the location](../api-reference/get-parking-availability.md), then select the matching result `code` | Use the returned `product_token` in place of a product-specific booking URL |

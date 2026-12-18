@@ -19,11 +19,13 @@ New to the platform, or evaluating an upgrade? See [Why Partner API 2026](./why-
 
 These apply across all products.
 
-| Environment | Base URL |
-|---|---|
-| Sandbox | `https://api-sandbox.holidayextras.com/partner-api` |
-| Staging | `https://api-staging.holidayextras.com/partner-api` |
-| Production | `https://api.holidayextras.com/partner-api` |
+| Environment | Base URL | Token URL |
+|---|---|---|
+| Sandbox | `https://api-sandbox.holidayextras.com/partner-api` | `https://auth-staging.holidayextras.com/oauth2/token` |
+| Staging | `https://api-staging.holidayextras.com/partner-api` | `https://auth-staging.holidayextras.com/oauth2/token` |
+| Production | `https://api.holidayextras.com/partner-api` | `https://auth.holidayextras.com/oauth2/token` |
+
+Production has its own token URL, so remember to change it when you go live.
 
 For the full route from sandbox access to launch, see [Getting started with Partner API 2026](./onboarding.md).
 
@@ -31,7 +33,7 @@ Start in sandbox. We'll work with you as you move through each environment and p
 
 Sandbox uses fake data to return predictable responses for documented scenarios. See [Sandbox testing](./docs/integration-guides/03-sandbox-testing.md) for how to use it.
 
-The live OpenAPI spec is available at [`https://api-staging.holidayextras.com/partner-api/v2/schema.json`](https://api-staging.holidayextras.com/partner-api/v2/schema.json).
+The live OpenAPI spec is available at [`https://api.holidayextras.com/partner-api/v2/schema.json`](https://api.holidayextras.com/partner-api/v2/schema.json).
 
 **API version:** All endpoints are prefixed `/v2/`. The v1 API will be deprecated; the date is to be confirmed.
 
@@ -39,7 +41,7 @@ The live OpenAPI spec is available at [`https://api-staging.holidayextras.com/pa
 
 To get your `client_id` and `client_secret`, contact [partnerconnect@holidayextras.com](mailto:partnerconnect@holidayextras.com). These are scoped to your account. Keep your `client_secret` secure.
 
-**Content type:** All requests and responses are `application/json`.
+**Content type:** Partner API requests and successful responses are `application/json`, and its errors are `application/problem+json`. The token endpoint is different: requests are `application/x-www-form-urlencoded`, and its errors have their own shape. See [Auth token](docs/api-reference/post-auth-token.md#error-responses).
 
 ---
 
@@ -49,7 +51,7 @@ These endpoints apply across all products.
 
 | Purpose | Method | Path |
 |---|---|---|
-| [Auth token](docs/api-reference/post-auth-token.md) | POST | `https://auth.holidayextras.com/oauth2/token` |
+| [Auth token](docs/api-reference/post-auth-token.md) | POST | `/oauth2/token` on your environment's token URL |
 | [List locations](docs/api-reference/get-locations.md) | GET | `/v2/locations` |
 
 
@@ -66,7 +68,6 @@ Technical documentation for developers building against the Partner API, coverin
 | [Authentication](docs/integration-guides/02-authentication.md) | OAuth 2.0 client credentials flow - getting and managing tokens |
 | [Sandbox testing](docs/integration-guides/03-sandbox-testing.md) | How to use predictable sandbox scenarios and choose the responses to test |
 | [Search endpoints](docs/integration-guides/04-search-endpoints.md) | When to use the detailed endpoint vs separate search and content endpoints |
-| [Price Lock](docs/integration-guides/07-price-lock.md) | Carry selected prices through checkout and handle exceptional changes |
 | [Webhooks](docs/integration-guides/05-webhooks.md) | Receive signed booking-impact notifications and refetch the latest booking state |
 | [Error handling](docs/errors.md) | How to handle validation errors, retries, idempotency conflicts, expired tokens, and support diagnostics |
 | [Problem types](docs/problems/README.md) | Reference page for each problem `type` URI the API returns: status, code, common causes, and how to resolve |

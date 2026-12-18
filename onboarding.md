@@ -116,4 +116,4 @@ For the first few days after launch, review search-to-booking conversion, bookin
 
 ## Ready to start?
 
-[Import](https://learning.postman.com/docs/design-apis/specifications/import-a-specification) Partner API Connect's [Schema](https://api-staging.holidayextras.com/partner-api/v2/schema.json) into Postman and contact [partnerconnect@holidayextras.com](mailto:partnerconnect@holidayextras.com) to kick things off.
+[Import](https://learning.postman.com/docs/design-apis/specifications/import-a-specification) Partner API Connect's [Schema](https://api.holidayextras.com/partner-api/v2/schema.json) into Postman and contact [partnerconnect@holidayextras.com](mailto:partnerconnect@holidayextras.com) to kick things off.

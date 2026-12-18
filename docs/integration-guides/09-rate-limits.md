@@ -2,7 +2,7 @@
 
 Partner API applies a request rate limit to every endpoint. Limits protect the platform and our suppliers from traffic spikes, and keep response times predictable for all partners.
 
-Limits are applied per set of credentials. Credentials are issued per environment, so your sandbox, staging, and production traffic each have their own limit. The same defaults apply in every environment.
+Limits are applied per set of credentials. The same defaults apply in every environment.
 
 ---
 
@@ -67,7 +67,7 @@ Retry-After: 1
 
 ## The 429 response
 
-When the limit is exceeded, the API returns `429 Too Many Requests` with an RFC 7807 Problem Details body:
+When the limit is exceeded, the API returns `429 Too Many Requests` with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) Problem Details body. The limit is applied at the API gateway, so this response is produced before the request reaches the booking platform and carries no `trace_id`:
 
 ```json
 {

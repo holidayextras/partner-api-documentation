@@ -12,6 +12,8 @@ Content-Type: application/x-www-form-urlencoded
 grant_type=client_credentials
 ```
 
+This example uses the non-production token URL. Production uses `https://auth.holidayextras.com/oauth2/token`. See [Getting started](../../README.md#getting-started) for the token URL for each environment.
+
 ### Response
 
 ```json
@@ -50,9 +52,11 @@ async function getToken() {
 
 Caching is also what keeps you inside the token endpoint's own limits. It allows 100 requests per hour per `client_id`, so one fetch per hour leaves plenty of headroom, while fetching a token per request exhausts the quota after 100 calls. See [Rate limits](./09-rate-limits.md).
 
-## Sandbox Credentials
+## Credentials
 
-To get your sandbox `client_id` and `client_secret`, contact [partnerconnect@holidayextras.com](mailto:partnerconnect@holidayextras.com). These are scoped to your account. Keep your `client_secret` secure.
+To get your `client_id` and `client_secret`, contact [partnerconnect@holidayextras.com](mailto:partnerconnect@holidayextras.com). These are scoped to your account. Keep your `client_secret` secure.
+
+Production credentials are issued when you go live.
 
 ---
 

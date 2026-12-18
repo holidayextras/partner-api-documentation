@@ -6,6 +6,8 @@ Exchanges your client credentials for a Bearer token. The token is valid for 1 h
 
 ## Request
 
+The token URL depends on your environment. Sandbox and staging use `https://auth-staging.holidayextras.com`; production uses `https://auth.holidayextras.com`. The examples below use production.
+
 ```http
 POST https://auth.holidayextras.com/oauth2/token
 ```
@@ -30,6 +32,8 @@ base64("your_client_id:your_client_secret")
 | Field | Value |
 |---|---|
 | `grant_type` | `client_credentials` |
+
+Send only this form field. Access is determined by your client credentials.
 
 ### Example request
 
@@ -94,16 +98,38 @@ async function getToken() {
 
 ## Error responses
 
+The auth server is separate from the Partner API, and its errors do **not** use [RFC 9457 Problem Details](../errors.md). A missing `Authorization` header or invalid client credentials return `error` as a string:
+
+```json
+{
+  "error": "invalid_client"
+}
+```
+
+A rate-limit error returns `error` as an object:
+
+```json
+{
+  "error": {
+    "message": "Too Many Requests"
+  }
+}
+```
+
+Handle token request errors by HTTP status. When reading the body, allow `error` to be a string or an object.
+
 | Status | When |
 |---|---|
-| `401 Unauthorized` | Invalid `client_id` or `client_secret` |
+| `400 Bad Request` | Missing `Authorization` header. Returned with `"error": "invalid_request"` |
 | `400 Bad Request` | Missing or invalid `grant_type` |
+| `401 Unauthorized` | Invalid `client_id` or `client_secret`. Returned with `"error": "invalid_client"` |
+| `429 Too Many Requests` | The auth server's own rate limit was exceeded. Returned with `"error": { "message": "Too Many Requests" }`. See [Rate limits](../integration-guides/09-rate-limits.md) |
 
 ---
 
-## Sandbox example
+## Sandbox and staging example
 
-The sandbox uses a separate auth host:
+In sandbox and staging, request tokens from `auth-staging.holidayextras.com`:
 
 ```bash
 curl -X POST "https://auth-staging.holidayextras.com/oauth2/token" \

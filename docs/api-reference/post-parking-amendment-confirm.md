@@ -76,19 +76,23 @@ Money objects contain `amount_major`, `amount_minor`, and `currency`. Use `amoun
 
 ## Error responses
 
-Errors follow [RFC 9457 Problem Details](../errors.md).
+Errors follow [RFC 9457 Problem Details](../errors.md). Any endpoint can return the [common errors](../errors.md#which-errors-apply-to-which-endpoint) - `400`, `401`, `406`, `500`, `502`, `503`, and `504`. The API gateway can return `403` if your credentials lack access to the operation and `429` if you exceed your rate limit. In sandbox, a request that matches no scenario returns `422`. A wrong HTTP method on this path returns `400`.
+
+A `400` here means the request body is missing or invalid.
 
 Token validation also applies to retries with an existing `Idempotency-Key`. If the token expires after an attempted write, follow [Token expiry on retries](../errors.md#token-expiry-on-retries) before starting another action.
 
+This endpoint also returns:
+
 | Status | When |
 |---|---|
-| `400 Bad Request` | Missing or invalid request body |
-| `401 Unauthorized` | Missing or expired bearer token |
-| `404 Not Found` | Booking reference does not exist |
+| `404 Not Found` | The booking reference is unknown or the booking is unavailable to your account. Both cases return `code: "resource_not_found"` |
 | `409 Conflict` | Amendment token has expired. Returned with `code: "token_expired"`. Get a new quote, unless an earlier confirm request for this change timed out or got no response: check the booking first, as the amendment may already have been applied. See [Token expiry on retries](../errors.md#token-expiry-on-retries) |
 | `409 Conflict` | Token does not match the booking reference |
 | `409 Conflict` | Token type does not match this operation |
 | `409 Conflict` | This `Idempotency-Key` was already used for a different change or a different booking. Returned with `code: "idempotency_conflict"`. Reusing it for the same change returns the original result, even with a new `amendment_token`, provided the new token is still valid: tokens are checked before the idempotency lookup, see [Token expiry on retries](../errors.md#token-expiry-on-retries) |
+| `415 Unsupported Media Type` | `Content-Type` is missing or is not `application/json` |
+| `422 Unprocessable Entity` | The amendment can no longer be applied to this booking |
 | `425 Too Early` | An earlier request with the same `Idempotency-Key` is still being processed, or its result is not yet confirmed. Wait for `Retry-After`, then retry with the same key |
 | `5xx` | A server or booking system error. The action may already have happened: retry with the same `Idempotency-Key` and body. See [Retrying after a server error](../errors.md#retrying-after-a-server-error) |
 

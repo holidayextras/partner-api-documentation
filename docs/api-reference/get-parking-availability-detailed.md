@@ -29,45 +29,71 @@ GET https://api.holidayextras.com/partner-api/v2/products/parking/detailed
 | `location_code` | string | Three-letter IATA airport code, e.g. `LHR` |
 | `currency` | string | `GBP` or `EUR` |
 
-**Optional**
+**Parking window**
+
+Every search needs a parking window. The window has two ends, both required, and each end can be specified in one of two ways - whichever matches the information you hold for the customer's trip.
+
+| End of window | Either - parking time | Or - flight time |
+|---|---|---|
+| Start | `parking_entry_datetime` | `outbound_departure_datetime` |
+| End | `parking_exit_datetime` | `inbound_arrival_datetime` |
+
+Send one value for each end. The two ends are independent, so the forms can be mixed: send a parking time for the start and a flight time for the end, or the reverse. Sending neither value for an end returns `400`.
 
 | Parameter | Format | Description |
 |---|---|---|
 | `parking_entry_datetime` | `YYYY-MM-DDTHH:MM:SS` | When the customer expects to arrive at the car park, in airport local time |
 | `parking_exit_datetime` | `YYYY-MM-DDTHH:MM:SS` | When the customer expects to leave the car park after returning to the airport, in airport local time |
 | `outbound_departure_datetime` | `YYYY-MM-DDTHH:MM:SS` | Scheduled departure time of the customer's outbound flight from the airport where they will park |
-| `outbound_flight_number` | string | Outbound flight number, e.g. `BA123`. Filters results to the correct terminal at multi-terminal airports |
 | `inbound_arrival_datetime` | `YYYY-MM-DDTHH:MM:SS` | Scheduled arrival time of the customer's return flight back at the airport where they parked |
+
+**Optional**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `outbound_flight_number` | string | Outbound flight number, e.g. `BA123`. Filters results to the correct terminal at multi-terminal airports |
 | `inbound_flight_number` | string | Inbound flight number, e.g. `BA456` |
 
-### Specifying dates
+### Specifying the parking window
 
-You can provide dates in two ways, and they can be mixed. Use whichever matches the information you have available for the customer's trip.
+The two ends of the window are independent, so there are four valid combinations:
 
-**By parking times** - pass `parking_entry_datetime` and `parking_exit_datetime` directly. Use this when your customer specifies when they want to drop off and collect their car.
+| Start of window | End of window | Use when |
+|---|---|---|
+| `parking_entry_datetime` | `parking_exit_datetime` | You ask the customer when they want to drop off and collect their car |
+| `outbound_departure_datetime` | `inbound_arrival_datetime` | You ask the customer for their flight details |
+| `parking_entry_datetime` | `inbound_arrival_datetime` | You know the drop-off precisely and only have a flight time for the return |
+| `outbound_departure_datetime` | `parking_exit_datetime` | You only have a flight time for the outbound and know the collection precisely |
 
 ```
 parking_entry_datetime=2026-06-01T06:00:00
 parking_exit_datetime=2026-06-15T18:00:00
 ```
 
-**By flight times** - pass `outbound_departure_datetime` and `inbound_arrival_datetime`. Use this when your customer provides flight details rather than exact car park times. The API derives the parking window from the flights, giving the customer time to park before departure and collect their car after landing.
-
-`inbound_arrival_datetime` is the return flight's scheduled arrival time at the airport where the customer parked their car. For example, if the customer parks at Gatwick and flies to Alicante, use the time their return flight lands back at Gatwick, not the time they arrive in Alicante.
-
 ```
 outbound_departure_datetime=2026-06-01T08:30:00
 inbound_arrival_datetime=2026-06-15T19:45:00
 ```
-
-**Mixing the two** - each end of the parking window is independent, so the forms can be combined. Use this when you know one end precisely and only have a flight time for the other.
 
 ```
 parking_entry_datetime=2026-06-01T06:00:00
 inbound_arrival_datetime=2026-06-15T19:45:00
 ```
 
-Each end of the window needs one of its two datetimes, so a single datetime on its own is rejected with a `400`. Every result returns the `parking_entry_datetime` and `parking_exit_datetime` actually used for pricing, whichever form you sent.
+`inbound_arrival_datetime` is the return flight's scheduled arrival time at the airport where the customer parked their car. For a customer who parks at Gatwick and flies to Alicante, use the time their return flight lands back at Gatwick, not the time they arrive in Alicante.
+
+**If you send both.** Sending both options for the same end is accepted rather than rejected, and the parking time takes precedence. Send `parking_entry_datetime=2026-06-01T06:00:00` alongside `outbound_departure_datetime=2026-06-01T08:30:00` and the window starts at 06:00.
+
+### How flight times become a parking window
+
+When you send a flight time, we derive the corresponding parking time by allowing time before scheduled departure for drop-off or after scheduled arrival for collection.
+
+| You send | We derive |
+|---|---|
+| `outbound_departure_datetime` | `parking_entry_datetime` |
+| `inbound_arrival_datetime` | `parking_exit_datetime` |
+
+Every result returns the `parking_entry_datetime` and `parking_exit_datetime` actually used for pricing, whichever form you sent. These are the times the customer is buying and the times the car park will hold, so display and store those rather than the flight times you searched with.
 
 ### Example request
 
@@ -201,7 +227,7 @@ Returns an array of available products.
 | `code` | string | Product code - use this to fetch content separately or reference the product |
 | `parking_entry_datetime` | local datetime | Confirmed car park entry time used for pricing. If you searched by flight times, this is derived from the outbound departure time |
 | `parking_exit_datetime` | local datetime | Confirmed car park exit time used for pricing. If you searched by flight times, this is derived from the inbound arrival time at the airport where the car is parked |
-| `product_token` | string | Use this token to create the booking. It includes the selected product and quoted price |
+| `product_token` | string | Use this token to create the booking. It identifies the selected product, parking window, currency, and quoted price |
 | `product_token_valid_until` | UTC datetime | The latest time this `product_token` can be used |
 | `price_lock_valid_until` | UTC datetime | The quoted `pricing.total` is protected against eligible price increases until this time. See [Price Lock](../integration-guides/07-price-lock.md) for how this works with product-token validity and exceptional changed-price responses. |
 
@@ -325,14 +351,11 @@ The fields are listed here so the response shape is available alongside the endp
 
 ## Error responses
 
-Errors follow [RFC 9457 Problem Details](../errors.md).
+Errors follow [RFC 9457 Problem Details](../errors.md). Any endpoint can return the [common errors](../errors.md#which-errors-apply-to-which-endpoint) - `400`, `401`, `406`, `500`, `502`, `503`, and `504`. The API gateway can return `403` if your credentials lack access to the operation and `429` if you exceed your rate limit. In sandbox, a request that matches no scenario returns `422`. A wrong HTTP method on this path returns `400`.
 
-| Status | When |
-|---|---|
-| `400 Bad Request` | Missing or invalid query parameters |
-| `401 Unauthorized` | Missing or expired bearer token |
-| `406 Not Acceptable` | Missing or unsupported `accept-language` value |
-| `500 Internal Server Error` | Unexpected server error |
+A `400` here means a query parameter is missing or invalid - most often the [parking window](#specifying-the-parking-window) - or the required `accept-language` header is missing or not one of the supported values. The common `406` is a separate case: it means your `Accept` header does not allow a JSON response.
+
+A search with no matching parking products returns `200 OK` with an empty array.
 
 ---
 
@@ -375,6 +398,8 @@ curl "https://api-sandbox.holidayextras.com/partner-api/v2/products/parking/deta
 ---
 
 ### Validation errors
+
+Validation runs before scenario selection, so these responses do not depend on the location code.
 
 #### Entry datetime in the past
 

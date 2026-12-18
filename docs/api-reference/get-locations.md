@@ -151,13 +151,9 @@ Use `supported_currencies` to determine which currencies are available for the s
 
 ## Error responses
 
-Errors follow [RFC 9457 Problem Details](../errors.md).
+Errors follow [RFC 9457 Problem Details](../errors.md). Any endpoint can return the [common errors](../errors.md#which-errors-apply-to-which-endpoint) - `400`, `401`, `406`, `500`, `502`, `503`, and `504`. The API gateway can return `403` if your credentials lack access to the operation and `429` if you exceed your rate limit. In sandbox, a request that matches no scenario returns `422`. A wrong HTTP method on this path returns `400`.
 
-| Status | When |
-|---|---|
-| `400 Bad Request` | Missing or invalid query parameters |
-| `401 Unauthorized` | Missing or expired bearer token |
-| `500 Internal Server Error` | Unexpected server error |
+A `400` here means a query parameter is missing or invalid.
 
 ---
 

@@ -184,14 +184,9 @@ These fields provide site-level review information for the car park. Products th
 
 ## Error responses
 
-Errors follow [RFC 9457 Problem Details](../errors.md).
+Errors follow [RFC 9457 Problem Details](../errors.md). Any endpoint can return the [common errors](../errors.md#which-errors-apply-to-which-endpoint) - `400`, `401`, `406`, `500`, `502`, `503`, and `504`. The API gateway can return `403` if your credentials lack access to the operation and `429` if you exceed your rate limit. In sandbox, a request that matches no scenario returns `422`. A wrong HTTP method on this path returns `400`.
 
-| Status | When |
-|---|---|
-| `400 Bad Request` | Missing or invalid query parameters |
-| `401 Unauthorized` | Missing or expired bearer token |
-| `406 Not Acceptable` | Missing or unsupported `accept-language` value |
-| `500 Internal Server Error` | Unexpected server error |
+A `400` here means a query parameter is missing or invalid, or the required `accept-language` header is missing or not one of the supported values. The common `406` is a separate case: it means your `Accept` header does not allow a JSON response.
 
 ---
 
@@ -244,7 +239,7 @@ curl "https://api-sandbox.holidayextras.com/partner-api/v2/content/parking\
 
 #### Missing accept-language header
 
-Triggers a `406` response. Validation runs before scenario selection.
+Triggers a `400` response, because `accept-language` is a required header. Validation runs before scenario selection.
 
 ```bash
 curl "https://api-sandbox.holidayextras.com/partner-api/v2/content/parking\

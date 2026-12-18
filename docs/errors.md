@@ -2,7 +2,7 @@
 
 The OpenAPI schema describes the error response shape for each endpoint. This guide explains how to respond to those errors in your integration: when to retry, when to ask the customer to take action, what to show in your UI, and what to send Holiday Extras if you need support.
 
-Partner API errors use RFC 9457 Problem Details. Each error response tells you what went wrong, but your integration should still decide how to handle it based on the status code, error type, and where the customer is in the journey.
+Partner API errors use Problem Details, the standard error format defined by [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html). Error responses carry the `application/problem+json` content type. Parse the body as Problem Details whatever the content type, and match on the status code and the `code` field. Each error response tells you what went wrong, but your integration should still decide how to handle it based on the status code, error type, and where the customer is in the journey.
 
 ---
 
@@ -15,6 +15,7 @@ Most API errors use this shape:
   "type": "https://github.com/holidayextras/partner-api-documentation/tree/main/docs/problems/bad-request",
   "title": "Bad Request",
   "status": 400,
+  "detail": "Request validation failed",
   "code": "bad_request",
   "trace_id": "7b2f9b0d6b8f4c8d9f2a123456789abc",
   "errors": [
@@ -33,9 +34,9 @@ Most API errors use this shape:
 | `title` | Short summary of the error |
 | `status` | HTTP status code |
 | `code` | Machine-readable code for this specific error, such as `bad_request` or `price_changed`. It can be more specific than `type`, so branch on `code` |
-| `detail` | Human-readable explanation of this occurrence. May be `null` |
-| `trace_id` | Identifier Holiday Extras can use to investigate the request |
-| `errors` | Validation or request-specific error details. This may be an empty array |
+| `detail` | Human-readable explanation of this occurrence. May be `null`, for example on a `5xx` raised by the API itself. Useful in logs and support tickets - do not show it to customers |
+| `trace_id` | Identifier Holiday Extras can use to investigate the request. Absent on errors raised at the API gateway, including `401` for an invalid token, `403` for insufficient access, `429` for rate limiting, and `400` for an unsupported method or path |
+| `errors` | Validation or request-specific error details. This may be an empty array, and is always empty on `5xx` responses |
 
 Items in `errors` usually include:
 
@@ -53,17 +54,46 @@ The OpenAPI schema remains the source of truth for the exact response object. Th
 
 | Status | Meaning | What your integration should usually do |
 |---|---|---|
-| `400 Bad Request` | The request is missing required fields or contains invalid values | Fix the request before retrying. If the error maps to customer input, show the relevant field message |
+| `400 Bad Request` | The request is missing required fields or contains invalid values, or uses an HTTP method or path the API does not support | Fix the request before retrying. If the error maps to customer input, show the relevant field message |
 | `401 Unauthorized` | The bearer token is missing, invalid, or expired | Fetch a new token and retry once. If it still fails, log the error and investigate credentials |
-| `403 Forbidden` | Your credentials are valid, but are not allowed to perform this action, for example reading a booking that belongs to another account | Check account permissions or contact Holiday Extras |
-| `404 Not Found` | The requested resource does not exist | Show a useful not-found state. Check the booking reference, product code, or environment |
+| `403 Forbidden` | The API gateway can reject valid credentials that lack access to the operation | Check your account permissions. If you expect your account to have access to this operation, contact Holiday Extras |
+| `404 Not Found` | The requested resource does not exist or the booking is unavailable to your account | Show a useful not-found state. Check the booking reference, the account and the environment the booking was made in |
+| `406 Not Acceptable` | Your `Accept` header does not allow a JSON response | Send `Accept: application/json` or omit the header |
 | `409 Conflict` | The request conflicts with the current booking, token, price, or idempotency state | Follow the endpoint-specific guidance and check what changed before retrying |
+| `415 Unsupported Media Type` | The request body is not JSON, or `Content-Type` is missing | Send `Content-Type: application/json`. Only applies to `POST` and `PATCH` requests |
 | `422 Unprocessable Entity` | The request is well formed, but cannot be completed in the current business state | Ask the customer to choose another option, refresh the quote, or restart the relevant flow |
 | `425 Too Early` | An earlier request with the same `Idempotency-Key` is still being processed, or its result is not yet confirmed. Only the three endpoints that accept an `Idempotency-Key` return it: create booking, confirm amendment, confirm cancellation | Wait for the period given in `Retry-After`, then retry with the same key. See [Retrying while a request is still in flight](#retrying-while-a-request-is-still-in-flight) |
 | `429 Too Many Requests` | The request rate limit for your credentials was exceeded | Wait for the period given in `Retry-After`, then retry with exponential backoff. See [Rate limits](./integration-guides/09-rate-limits.md) |
-| `5xx` | A temporary or unexpected server problem | Retry when the operation is safe to retry. For write operations, retry with the same `Idempotency-Key`, which can replay the error. See [Retrying after a server error](#retrying-after-a-server-error) |
+| `500 Internal Server Error` | An unexpected error occurred | Retry when the operation is safe to retry. For writes, retry with the same `Idempotency-Key` and body, which can replay the error. See [Retrying after a server error](#retrying-after-a-server-error). If it persists, send us the `trace_id` |
+| `502 Bad Gateway` | A downstream service returned an invalid response | Retry when the operation is safe to retry. For writes, retry with the same `Idempotency-Key` and body, which can replay the error. See [Retrying after a server error](#retrying-after-a-server-error) |
+| `503 Service Unavailable` | The service is temporarily unavailable or shedding load | Honour `Retry-After` where present, then retry with exponential backoff. For writes, retry with the same `Idempotency-Key` and body. See [Retrying after a server error](#retrying-after-a-server-error) |
+| `504 Gateway Timeout` | A downstream service did not respond in time | Retry when the operation is safe to retry. For writes, retry with the same `Idempotency-Key` and body: the action may already have happened. See [Retrying after a server error](#retrying-after-a-server-error) |
 
 For customer-facing journeys, keep error messages calm and practical. Tell the customer what they can do next; keep technical details such as `trace_id`, raw problem type, and request payloads in your logs.
+
+### Which errors apply to which endpoint
+
+Some of the statuses above can be returned by any endpoint. Others only arise from a particular flow, and are listed in the **Error responses** section of that endpoint's reference page.
+
+Returned by every endpoint:
+
+`400`, `401`, `406`, `500`, `502`, `503`, `504`
+
+Every endpoint calls at least one downstream service, so `502` and `504` can arise anywhere. Where an endpoint's reference page names a `502` specifically, that is the most likely cause on that endpoint rather than the only one.
+
+Returned only by particular endpoints:
+
+| Status | Where it applies |
+|---|---|
+| `404` | Endpoints that take a booking reference, when the reference is unknown or the booking is unavailable to your account. Both cases return `code: "resource_not_found"` |
+| `409` | Booking, amendment, and cancellation endpoints |
+| `415` | `POST` and `PATCH` endpoints only. Requests without a body cannot return it |
+| `422` | Booking, amendment, and cancellation endpoints, and any request in sandbox that matches no scenario |
+| `425` | The three endpoints that accept `Idempotency-Key`: create booking, confirm amendment, confirm cancellation |
+
+The API gateway can return [`403 Forbidden`](./problems/forbidden/README.md) on any authenticated Partner API v2 endpoint if the credentials lack access to the operation. It can also return `429 Too Many Requests` when the request exceeds the rate limit. Both checks happen before the request reaches the application.
+
+A wrong HTTP method, or a path the API does not have, is also rejected at the API gateway. It returns `400` with `code: "bad_request"` and a `detail` naming the unsupported operation. The API does not return `405` to partners.
 
 ---
 
@@ -78,6 +108,7 @@ When `errors` is present, map each item back to the field in your form or integr
   "type": "https://github.com/holidayextras/partner-api-documentation/tree/main/docs/problems/bad-request",
   "title": "Bad Request",
   "status": 400,
+  "detail": "Request validation failed",
   "code": "bad_request",
   "trace_id": "7b2f9b0d6b8f4c8d9f2a123456789abc",
   "errors": [
@@ -229,7 +260,7 @@ Retries are useful for temporary failures. The right retry pattern also protects
 
 Safe default:
 
-- Retry `GET` requests when the failure looks temporary, such as a network error, `408`, `429`, or `5xx`.
+- Retry `GET` requests when the failure looks temporary, such as a network error, `429`, or `5xx`.
 - Honour `Retry-After` on `429` and `425` responses before retrying. A `429` never reached the booking platform, so the request is always safe to retry. See [Rate limits](./integration-guides/09-rate-limits.md). Retry a `425` with the same `Idempotency-Key`; see [Retrying while a request is still in flight](#retrying-while-a-request-is-still-in-flight).
 - Retry write requests with the same `Idempotency-Key` so the API can return the original result instead of creating an unintentional duplicate.
 - Change the request before retrying validation errors, permission errors, not-found errors, expired tokens, or booking-rule conflicts. For an expired token on a write whose earlier outcome is uncertain, confirm the outcome first: see [Token expiry on retries](#token-expiry-on-retries).

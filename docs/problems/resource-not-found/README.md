@@ -5,12 +5,13 @@
 | **Status** | 404 |
 | **Code** | `resource_not_found` |
 
-The requested resource does not exist. This is a permanent error -- retrying with the same parameters will not succeed.
+The requested resource does not exist or the booking is unavailable to your account. For booking requests, both cases return the same response.
 
 ## Common causes
 
 - Booking reference does not exist
 - The booking reference was mistyped, or belongs to a different environment
+- The booking is unavailable to the account making the request
 
 ## Example response
 
@@ -31,4 +32,4 @@ The requested resource does not exist. This is a permanent error -- retrying wit
 
 ## How to resolve
 
-Verify the identifier you are using (e.g. booking reference) is correct. A 404 means the resource does not exist -- do not retry automatically.
+Check the booking reference, account and environment before retrying.
