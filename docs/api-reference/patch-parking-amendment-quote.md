@@ -25,7 +25,7 @@ PATCH https://api.holidayextras.com/partner-api/v2/bookings/parking/{ref}/amendm
 
 ### Request body
 
-Include only the fields you want to change. Fields not listed in the tables below are not supported on this endpoint. The `customer` object is partial on amendments: send only the customer fields being amended, and omitted customer fields are left unchanged.
+Include only the fields you want to change. Fields not listed in the tables below are not supported on this endpoint. The `customer` object is partial on amendments: send only the customer fields being amended, and omitted customer fields are left unchanged. `customer.language` can't be amended.
 
 Not all fields behave the same way for every product. There are two groups:
 

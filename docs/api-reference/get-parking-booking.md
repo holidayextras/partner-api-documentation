@@ -49,7 +49,8 @@ curl "https://api.holidayextras.com/partner-api/v2/bookings/parking/GSFWRJ" \
   "customer": {
     "given_name": "Jane",
     "family_name": "Smith",
-    "email": "jane.smith@example.com"
+    "email": "jane.smith@example.com",
+    "language": "en-GB"
   },
   "product_requirements": [
     {
@@ -172,6 +173,7 @@ curl "https://api.holidayextras.com/partner-api/v2/bookings/parking/GSFWRJ" \
 | `given_name` | string | Customer's given name. See the current response behaviour below |
 | `family_name` | string | Customer's last name |
 | `email` | string or null | Customer's email address |
+| `language` | string or null | BCP-47 language tag for booking messages Holiday Extras sends your customer, such as `fr-FR`. For bookings created through this API, this is the `customer.language` you sent. If you view a booking made through another Holiday Extras channel that supports more languages, it may show a value that isn't one of the [values accepted on create](./post-parking-booking.md#customer-language). If no language is recorded for the booking, this is `null`. Bookings created through this API always have a language. It can't be amended and isn't affected by the `accept-language` header |
 
 At the moment, `customer.given_name` contains the customer's first initial rather than their full given name. You can continue to send the full given name when creating or amending a booking. If your customer journey needs the full name, keep the value you submitted and use that instead. `amendable_data.customer.given_name` also contains the first initial.
 
@@ -266,7 +268,7 @@ Reflects the current values of all fields that can be submitted to the amendment
 |---|---|---|
 | `parking_entry_datetime` | local datetime or null | Current entry time |
 | `parking_exit_datetime` | local datetime or null | Current exit time |
-| `customer` | object or null | Current customer details |
+| `customer` | object or null | Current amendable customer details: `given_name`, `family_name` and `email`. Does not include `language`, which can't be amended |
 | `product_requirements` | object or null | Current product requirement values |
 
 ---

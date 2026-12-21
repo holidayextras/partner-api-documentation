@@ -27,7 +27,8 @@ POST https://api.holidayextras.com/partner-api/v2/bookings/parking
   "customer": {
     "given_name": "Jane",
     "family_name": "Smith",
-    "email": "jane.smith@example.com"
+    "email": "jane.smith@example.com",
+    "language": "en-GB"
   },
   "product_requirements": {
     "vehicle_registration": "AB12 CDE",
@@ -47,13 +48,24 @@ POST https://api.holidayextras.com/partner-api/v2/bookings/parking
 | `product_token` | string | Token from the product search response. Use the token for the product and quoted price the customer selected |
 | `customer.given_name` | string | Customer's first name |
 | `customer.family_name` | string | Customer's last name |
+| `customer.email` | string | Customer's email address, up to 50 characters |
+| `customer.language` | string | Language for any communication we send the customer about this booking. One of `en-GB`, `fr-FR`, `de-DE`, `nl-NL`, `pl-PL`, `es-ES`, `it-IT`, `pt-PT`. See [Customer language](#customer-language) |
 
 **Optional**
 
 | Field | Type | Description |
 |---|---|---|
 | `partner_reference` | string | Your own reference for this booking |
-| `customer.email` | string | Customer's email address |
+
+#### Customer language
+
+If Holiday Extras sends booking messages to your customers, use `customer.language` to choose the language for those messages. It's required: a missing or unsupported value returns `400 Bad Request`.
+
+You can set the language when you create the booking. It can't be changed later.
+
+If we don't have content for the product in that language, the request returns `422 Unprocessable Entity` with `code: "product_language_unavailable"` and no booking is created.
+
+Use the `accept-language` header to choose the language of translated content in API responses, such as the car park description.
 
 **`product_requirements`**
 
@@ -141,6 +153,7 @@ This endpoint also returns:
 | `409 Conflict` | This `Idempotency-Key` was already used with a different request body. Returned with `code: "idempotency_conflict"` |
 | `415 Unsupported Media Type` | `Content-Type` is missing or is not `application/json` |
 | `422 Unprocessable Entity` | Product token has expired. Search again, unless an earlier booking request for this customer timed out or got no response: the booking may already have been made. See [Token expiry on retries](../errors.md#token-expiry-on-retries) |
+| `422 Unprocessable Entity` | We don't have content for this product in `customer.language`. Returned with `code: "product_language_unavailable"`. See [Customer language](#customer-language) |
 | `425 Too Early` | An earlier request with the same `Idempotency-Key` is still being processed, or its result is not yet confirmed. Wait for `Retry-After`, then retry with the same key |
 | `5xx` | A server or booking system error. The action may already have happened: retry with the same `Idempotency-Key` and body. See [Retrying after a server error](../errors.md#retrying-after-a-server-error) |
 
