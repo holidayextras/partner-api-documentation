@@ -43,6 +43,7 @@ Treat `type` as the stable link to documentation and `code` as the value your in
 | 406 | `not_acceptable` | [Not Acceptable](./not-acceptable/README.md) |
 | 409 | `conflict` | [Conflict](./conflict/README.md) |
 | 410 | `gone` | [Gone](./gone/README.md) |
+| 413 | `payload_too_large` | [Payload Too Large](./payload-too-large/README.md) |
 | 415 | `unsupported_media_type` | [Unsupported Media Type](./unsupported-media-type/README.md) |
 | 422 | `unprocessable_entity` | [Unprocessable Entity](./unprocessable-entity/README.md) |
 | 425 | `too_early` | [Too Early](./too-early/README.md) |

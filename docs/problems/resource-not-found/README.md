@@ -7,6 +7,8 @@
 
 The requested resource does not exist or the booking is unavailable to your account. For booking requests, both cases return the same response.
 
+This problem means the endpoint exists but the resource it names does not, for example an unknown booking reference. A path that matches no endpoint returns a [Bad Request](../bad-request/README.md) instead.
+
 ## Common causes
 
 - Booking reference does not exist

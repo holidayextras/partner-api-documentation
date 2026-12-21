@@ -60,6 +60,7 @@ The OpenAPI schema remains the source of truth for the exact response object. Th
 | `404 Not Found` | The requested resource does not exist or the booking is unavailable to your account | Show a useful not-found state. Check the booking reference, the account and the environment the booking was made in |
 | `406 Not Acceptable` | Your `Accept` header does not allow a JSON response | Send `Accept: application/json` or omit the header |
 | `409 Conflict` | The request conflicts with the current booking, token, price, or idempotency state | Follow the endpoint-specific guidance and check what changed before retrying |
+| `413 Payload Too Large` | The request body is larger than the API accepts | Check what your integration put in the body. Do not retry the same body. See [Payload Too Large](./problems/payload-too-large/README.md) |
 | `415 Unsupported Media Type` | The request body is not JSON, or `Content-Type` is missing | Send `Content-Type: application/json`. Only applies to `POST` and `PATCH` requests |
 | `422 Unprocessable Entity` | The request is well formed, but cannot be completed in the current business state | Ask the customer to choose another option, refresh the quote, or restart the relevant flow |
 | `425 Too Early` | An earlier request with the same `Idempotency-Key` is still being processed, or its result is not yet confirmed. Only the three endpoints that accept an `Idempotency-Key` return it: create booking, confirm amendment, confirm cancellation | Wait for the period given in `Retry-After`, then retry with the same key. See [Retrying while a request is still in flight](#retrying-while-a-request-is-still-in-flight) |
@@ -129,6 +130,20 @@ Recommended behaviour:
 4. Submit again only after the request has been corrected.
 
 For customer-facing interfaces, use customer-friendly labels instead of raw API field names.
+
+### Unknown fields
+
+The API rejects any query parameter or body field that the endpoint's schema does not declare, including inside nested objects. Each one is listed in `errors` with `code: additional_property` and its path in `field`, with nested keys separated by `/`:
+
+```json
+{
+  "field": "customer/nickname",
+  "message": "must NOT have additional properties",
+  "code": "additional_property"
+}
+```
+
+Remove the field from the request. Check the OpenAPI schema for the fields each endpoint accepts.
 
 ---
 
